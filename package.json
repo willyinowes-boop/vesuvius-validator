@@ -1,0 +1,16 @@
+{
+  "name": "vesuvius-validator",
+  "version": "0.1.0",
+  "description": "Statistical pre-filter for candidate Greek text recovered from carbonized scrolls.",
+  "main": "validate.js",
+  "bin": { "vesuvius-validator": "./validate.js" },
+  "scripts": {
+    "test": "node tests.js"
+  },
+  "engines": { "node": ">=20" },
+  "license": "MIT",
+  "repository": { "type": "git", "url": "" },
+  "keywords": ["vesuvius", "herculaneum", "greek", "papyrology", "statistical-fingerprint"],
+  "dependencies": {},
+  "devDependencies": {}
+}

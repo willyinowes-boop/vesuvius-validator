@@ -1,0 +1,497 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vesuvius-validator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400;0,500;1,400&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --paper:     #FBF8F2;
+    --ink:       #1A1612;
+    --ink-soft:  #6E6557;
+    --ink-faint: #B5AC9C;
+    --rule:      #C7BFAE;
+    --mark:      #8B2E14;
+    --serif:     'EB Garamond', 'Iowan Old Style', Georgia, serif;
+    --mono:      'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--paper); color: var(--ink); }
+  body {
+    font-family: var(--serif);
+    font-size: 19px;
+    line-height: 1.5;
+    font-feature-settings: "onum" 1, "kern" 1, "liga" 1;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .page {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 80px 56px 120px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 200px;
+    column-gap: 64px;
+  }
+
+  /* Title — a single line, plain, large */
+  h1 {
+    grid-column: 1 / -1;
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 38px;
+    line-height: 1.2;
+    letter-spacing: -0.005em;
+    margin: 0 0 8px;
+  }
+  .subtitle {
+    grid-column: 1 / -1;
+    font-style: italic;
+    color: var(--ink-soft);
+    font-size: 19px;
+    margin: 0 0 56px;
+    max-width: 36em;
+  }
+
+  main { grid-column: 1 / 2; min-width: 0; }
+  aside { grid-column: 2 / 3; font-size: 14px; color: var(--ink-soft); line-height: 1.5; }
+
+  /* Body prose */
+  p { margin: 0 0 18px; max-width: 36em; text-align: left; }
+  p.justify { text-align: justify; hyphens: auto; }
+  a { color: var(--mark); text-decoration: none; border-bottom: 0.5px solid var(--mark); padding-bottom: 0.5px; }
+  a:hover { background: rgba(139, 46, 20, 0.06); }
+
+  /* Section heads — quiet, italic, no decoration */
+  h2 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-style: italic;
+    font-size: 18px;
+    color: var(--ink-soft);
+    margin: 44px 0 14px;
+  }
+  h2:first-of-type { margin-top: 36px; }
+
+  /* Input */
+  textarea {
+    width: 100%;
+    min-height: 180px;
+    padding: 16px 0;
+    background: transparent;
+    border: 0;
+    border-top: 0.5px solid var(--rule);
+    border-bottom: 0.5px solid var(--rule);
+    font-family: var(--serif);
+    font-size: 18px;
+    line-height: 1.55;
+    color: var(--ink);
+    resize: vertical;
+    outline: none;
+    font-feature-settings: "onum" 1;
+  }
+  textarea::placeholder { color: var(--ink-faint); font-style: italic; }
+  .controls {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    margin-top: 12px;
+    font-size: 14px;
+    color: var(--ink-soft);
+  }
+  button.analyze {
+    background: transparent;
+    border: 0;
+    padding: 0;
+    font-family: var(--serif);
+    font-size: 18px;
+    font-style: italic;
+    color: var(--mark);
+    cursor: pointer;
+    border-bottom: 0.5px solid var(--mark);
+    padding-bottom: 0.5px;
+  }
+  button.analyze:disabled { color: var(--ink-faint); border-color: var(--ink-faint); cursor: wait; }
+
+  /* Profile table */
+  .results { display: none; }
+  .results.is-shown { display: block; animation: fade 0.25s ease; }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 4px 0 24px;
+    font-feature-settings: "tnum" 1, "lnum" 1;
+  }
+  table thead th {
+    text-align: left;
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 400;
+    font-size: 13.5px;
+    color: var(--ink-soft);
+    padding: 4px 16px 8px 0;
+    border-bottom: 0.5px solid var(--rule);
+  }
+  table thead th.num, table tbody td.num { text-align: right; font-family: var(--mono); font-size: 13px; }
+  table tbody td {
+    padding: 10px 16px 10px 0;
+    border-bottom: 0.5px dotted var(--rule);
+    vertical-align: baseline;
+    font-size: 16px;
+  }
+  table tbody td.label { color: var(--ink); width: 42%; }
+  table tbody td.ref   { color: var(--ink-soft); font-size: 14.5px; }
+  table tbody td.dev   { font-family: var(--mono); font-size: 13px; color: var(--ink-soft); text-align: right; width: 5.5em; }
+  table tbody td.dev.far { color: var(--mark); }
+  table tbody tr.suppressed td { color: var(--ink-faint); font-style: italic; }
+  table tbody tr.suppressed td.num { font-style: normal; }
+
+  /* Verdict — a single paragraph, italic emphasis, no banner */
+  .verdict {
+    margin-top: 8px;
+    font-size: 19px;
+    line-height: 1.55;
+    color: var(--ink);
+    max-width: 36em;
+  }
+  .verdict .label {
+    font-weight: 500;
+    font-style: italic;
+  }
+  .verdict .label.greek     { color: #3E5C3C; }
+  .verdict .label.anomalous { color: var(--mark); }
+  .verdict .label.quiet     { color: var(--ink-soft); }
+  .verdict .dist {
+    display: block;
+    margin-top: 12px;
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--ink-faint);
+  }
+
+  /* Margin column */
+  aside h3 {
+    font-family: var(--serif);
+    font-style: italic;
+    font-weight: 500;
+    font-size: 14px;
+    color: var(--ink);
+    margin: 0 0 8px;
+  }
+  aside h3:not(:first-child) { margin-top: 28px; }
+  aside button.sample {
+    background: none;
+    border: 0;
+    padding: 4px 0;
+    font-family: var(--serif);
+    font-size: 14.5px;
+    color: var(--mark);
+    cursor: pointer;
+    display: block;
+    text-align: left;
+    width: 100%;
+    line-height: 1.35;
+  }
+  aside button.sample:hover { background: rgba(139, 46, 20, 0.06); }
+  aside button.sample em {
+    display: block;
+    font-style: italic;
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    margin-top: 1px;
+  }
+  aside .external {
+    margin-top: 6px;
+    font-size: 13.5px;
+    font-style: italic;
+    line-height: 1.45;
+  }
+  aside .external a { font-style: normal; }
+
+  /* Colophon */
+  footer {
+    grid-column: 1 / -1;
+    margin-top: 72px;
+    padding-top: 18px;
+    border-top: 0.5px solid var(--rule);
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    max-width: 56em;
+  }
+  footer p { max-width: none; margin-bottom: 10px; }
+
+  @keyframes fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
+
+  @media (max-width: 820px) {
+    .page { grid-template-columns: 1fr; padding: 48px 24px 80px; }
+    aside { grid-column: 1 / -1; margin-top: 36px; padding-top: 20px; border-top: 0.5px solid var(--rule); }
+    h1 { font-size: 30px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="page">
+
+  <h1>vesuvius-validator</h1>
+  <p class="subtitle">A small statistical pre-filter for candidate Greek text recovered from carbonized scrolls. Not a translator.</p>
+
+  <main>
+
+    <p class="justify">This page profiles a chunk of recovered Greek on six population statistics and reports, in units of standard deviation, the distance to two calibrated references — natural-language Greek on one side, a known anomalous corpus on the other. It does not tell you what the text says; it tells you whether the text behaves like real Greek before you spend a papyrologist's afternoon on it. The procedure runs entirely in your browser.</p>
+
+    <p class="justify">The expected failure mode it catches is mode-collapse: an ink-detection model that cycles through a few high-probability characters or bigrams instead of recovering real text. Statistically, that pattern is unmistakable. Plausible-but-wrong Greek will not be caught — that is what classicists are for.</p>
+
+    <h2>Input</h2>
+    <textarea id="input" spellcheck="false" placeholder="Paste candidate text — Greek or transliterated Latin. Or load a sample from the margin."></textarea>
+    <div class="controls">
+      <button class="analyze" id="analyze">Run the analysis</button>
+      <span>Local. No upload.</span>
+    </div>
+
+    <div class="results" id="results">
+      <h2>Profile</h2>
+      <table>
+        <thead>
+          <tr>
+            <th>Feature</th>
+            <th class="num">Observed</th>
+            <th>Greek reference</th>
+            <th class="num">σ</th>
+          </tr>
+        </thead>
+        <tbody id="profile-body"></tbody>
+      </table>
+
+      <h2>Verdict</h2>
+      <p class="verdict" id="verdict"></p>
+    </div>
+
+  </main>
+
+  <aside>
+    <h3>Samples</h3>
+    <button class="sample" data-sample="plato">Plato, opening of <em>Republic</em>
+      <em>classical control</em></button>
+    <button class="sample" data-sample="collapse">three-word repeat
+      <em>known anomaly</em></button>
+    <button class="sample" data-sample="continua">unspaced Greek
+      <em>scriptio continua</em></button>
+    <button class="sample" data-sample="clear">clear
+      <em></em></button>
+    <p class="external">For an actual recovered passage, paste text from <a href="https://scrollprize.org/grandprize" target="_blank" rel="noopener">scrollprize.org/grandprize</a>. Per the data agreement, recovered text is not bundled here.</p>
+
+    <h3>How it works</h3>
+    <p>Six features per input: index of coincidence, character entropy, gzip ratio, mean word length, hapax-legomena rate, top-26 type coverage.</p>
+    <p>Each is z-scored against the empirical variance of fifteen 30-token windows over the reference corpus. The sum of squared z-scores is a diagonal-covariance Mahalanobis distance.</p>
+    <p>Unspaced input falls back to the three character-level features. Samples below 20 tokens are not classified.</p>
+
+    <h3>Origin</h3>
+    <p>Built from the statistical apparatus of a six-month attempt to decode the Voynich Manuscript. The decoding failed cleanly. The statistics did not.</p>
+  </aside>
+
+  <footer>
+    <p>MIT licensed. Open source at <a href="https://github.com/" target="_blank" rel="noopener">github</a>. Vesuvius Challenge: <a href="https://scrollprize.org/" target="_blank" rel="noopener">scrollprize.org</a>.</p>
+    <p>Reference profile calibrated against transliterated Plato (public domain) and aggregate statistics derived from previously-published Greek text from the 2023 Grand Prize. No recovered text is bundled in this repository. Data underlying the calibration: EduceLab-Scrolls Dataset, Parsons et al. 2023, <a href="https://doi.org/10.48550/arXiv.2304.02084" target="_blank" rel="noopener">arXiv:2304.02084</a>.</p>
+  </footer>
+
+</div>
+
+<script>
+'use strict';
+
+const G2L = {
+  'α':'a','β':'b','γ':'g','δ':'d','ε':'e','ζ':'z','η':'e','θ':'th',
+  'ι':'i','κ':'k','λ':'l','μ':'m','ν':'n','ξ':'x','ο':'o','π':'p',
+  'ρ':'r','σ':'s','ς':'s','ϲ':'s','τ':'t','υ':'u','φ':'ph','χ':'ch',
+  'ψ':'ps','ω':'o',
+};
+function clean(raw) {
+  let s = raw.normalize('NFD').replace(/[̀-ͯ]/g, '');
+  s = s.replace(/[\[\]\{\}·.,;:'"‘’“”()]/g, ' ').toLowerCase();
+  let out = '';
+  for (const c of s) {
+    if (G2L[c]) out += G2L[c];
+    else if (/\s/.test(c)) out += ' ';
+    else if (/[a-z]/.test(c)) out += c;
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+const REF_GREEK = {
+  mean:  { ic:0.0750, H1:3.91,  gzip:0.45,  meanLen:5.04, hapax:0.69,  top26:0.44  },
+  sigma: { ic:0.0046, H1:0.050, gzip:0.018, meanLen:0.34, hapax:0.051, top26:0.049 },
+};
+const REF_ANOM = {
+  mean:  { ic:0.0771, H1:3.86,  gzip:0.335, meanLen:4.96, hapax:0.685, top26:0.236 },
+  sigma: REF_GREEK.sigma,
+};
+const ALL_FEATURES  = ['ic','H1','gzip','meanLen','hapax','top26'];
+const CHAR_FEATURES = ['ic','H1','gzip'];
+
+function ic(s) {
+  const f = new Map();
+  for (const c of s) f.set(c, (f.get(c)||0)+1);
+  const n = s.length; if (n < 2) return 0;
+  let sum = 0; for (const v of f.values()) sum += v*(v-1);
+  return sum/(n*(n-1));
+}
+function H(s) {
+  const f = new Map();
+  for (const c of s) f.set(c, (f.get(c)||0)+1);
+  const n = s.length; if (n === 0) return 0;
+  let h = 0; for (const v of f.values()) { const p = v/n; h -= p*Math.log2(p); }
+  return h;
+}
+async function gzipRatio(text) {
+  if (!text.length) return 0;
+  if (typeof CompressionStream !== 'undefined') {
+    const stream = new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'));
+    const blob = await new Response(stream).blob();
+    return blob.size / new Blob([text]).size;
+  }
+  const bg = new Map();
+  for (let i=0; i<text.length-1; i++) { const k = text[i]+text[i+1]; bg.set(k, (bg.get(k)||0)+1); }
+  let repeated = 0, total = 0;
+  for (const v of bg.values()) { total += v; if (v > 1) repeated += v - 1; }
+  const rep = total ? repeated/total : 0;
+  return Math.max(0.18, Math.min(0.95, 0.62 - 0.50*rep));
+}
+const usingRealGzip = typeof CompressionStream !== 'undefined';
+
+async function profile(text) {
+  const chars = text.replace(/[^a-z]/g, '');
+  const tokens = text.split(/\s+/).filter(t => /^[a-z]+$/.test(t));
+  const wf = new Map();
+  for (const t of tokens) wf.set(t, (wf.get(t)||0)+1);
+  const ranked = [...wf.entries()].sort((a,b)=>b[1]-a[1]);
+  const hapax = ranked.length ? ranked.filter(([,n]) => n===1).length/ranked.length : 0;
+  const meanLen = tokens.length ? tokens.reduce((s,t)=>s+t.length,0)/tokens.length : 0;
+  const top26 = tokens.length ? ranked.slice(0,26).reduce((s,[,n])=>s+n,0)/tokens.length : 0;
+  const gzip = await gzipRatio(text);
+  return { nChars: chars.length, nTokens: tokens.length, nTypes: ranked.length,
+           ic: ic(chars), H1: H(chars), gzip, meanLen, hapax, top26 };
+}
+function dist(p, ref, features) {
+  let s = 0; for (const k of features) { const z = (p[k] - ref.mean[k]) / ref.sigma[k]; s += z*z; }
+  return Math.sqrt(s);
+}
+function zscore(p, ref, k) { return (p[k] - ref.mean[k]) / ref.sigma[k]; }
+
+function classify(p) {
+  const isUnspaced = p.nTokens <= 1 && p.nChars >= 50;
+  if (isUnspaced) {
+    const dG = dist(p, REF_GREEK, CHAR_FEATURES);
+    const dA = dist(p, REF_ANOM, CHAR_FEATURES);
+    const closer = dG < dA ? 'GREEK_LIKE' : 'ANOMALOUS';
+    return { verdict: 'CHAR_ONLY', tentative: closer,
+             confidence: Math.min(0.6, Math.abs(dG-dA)/Math.max(dG,dA,1e-9)),
+             distGreek: dG, distAnom: dA, charOnly: true };
+  }
+  if (p.nTokens < 20) return { verdict:'INSUFFICIENT_DATA', confidence:0 };
+  const dG = dist(p, REF_GREEK, ALL_FEATURES);
+  const dA = dist(p, REF_ANOM, ALL_FEATURES);
+  const closer = dG < dA ? 'GREEK_LIKE' : 'ANOMALOUS';
+  const margin = Math.abs(dG-dA)/Math.max(dG,dA, 1e-9);
+  if (p.nTokens < 50) return { verdict:'LOW_CONFIDENCE', tentative:closer,
+                               confidence: Math.min(0.4, margin), distGreek:dG, distAnom:dA };
+  return { verdict: closer, confidence: Math.min(1, margin), distGreek: dG, distAnom: dA };
+}
+
+const SAMPLES = {
+  plato: `κατέβην χθὲς εἰς Πειραιᾶ μετὰ Γλαύκωνος τοῦ Ἀρίστωνος προσευξόμενός τε τῇ θεῷ καὶ ἅμα τὴν ἑορτὴν βουλόμενος θεάσασθαι τίνα τρόπον ποιήσουσιν ἅτε νῦν πρῶτον ἄγοντες. καλὴ μὲν οὖν μοι καὶ ἡ τῶν ἐπιχωρίων πομπὴ ἔδοξεν εἶναι, οὐ μέντοι ἧσσον ἐφαίνετο πρέπειν ἣν οἱ Θρᾷκες ἔπεμπον. προσευξάμενοι δὲ καὶ θεωρήσαντες ἀπῇμεν πρὸς τὸ ἄστυ. κατιδὼν οὖν πόρρωθεν ἡμᾶς οἴκαδε ὡρμημένους Πολέμαρχος ὁ Κεφάλου ἐκέλευσε δραμόντα τὸν παῖδα περιμεῖναί ἑ κελεῦσαι, καί μου ὄπισθεν ὁ παῖς λαβόμενος τοῦ ἱματίου, ἐκελεύει ὑμᾶς, ἔφη, Πολέμαρχος περιμεῖναι. καὶ ἐγὼ μετεστράφην τε καὶ ἠρώμην ὅπου αὐτὸς εἴη.`,
+  collapse: `και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ και δε γαρ`,
+  continua: `κατεβηνχθεσειςπειραιαμεταγλαυκωνοστουαριστωνοςπροσευξομενοςτετηθεωκαιαματηνεορτηνβουλομενοςθεασασθαιτινατροπονποιησουσιν`,
+  clear: ``,
+};
+
+const $input    = document.getElementById('input');
+const $analyze  = document.getElementById('analyze');
+const $results  = document.getElementById('results');
+const $body     = document.getElementById('profile-body');
+const $verdict  = document.getElementById('verdict');
+
+document.querySelectorAll('.sample').forEach(b => {
+  b.addEventListener('click', () => { $input.value = SAMPLES[b.dataset.sample] || ''; $input.focus(); });
+});
+
+function num(x, d=3) { return Number(x).toFixed(d); }
+function fix2(x) { return Number(x).toFixed(2); }
+function pct(x) { return (100*x).toFixed(1) + '%'; }
+function fmtDev(z) { const s = z.toFixed(2); return (z >= 0 ? '+' : '') + s; }
+
+function row(label, observed, refTxt, z, suppressed) {
+  const cls = suppressed ? ' class="suppressed"' : '';
+  const devCls = !suppressed && Math.abs(z) > 3 ? ' far' : '';
+  return `
+    <tr${cls}>
+      <td class="label">${label}</td>
+      <td class="num">${observed}</td>
+      <td class="ref">${refTxt}</td>
+      <td class="dev${devCls}">${suppressed ? '—' : fmtDev(z)}</td>
+    </tr>`;
+}
+
+$analyze.addEventListener('click', async () => {
+  $analyze.disabled = true;
+  const orig = $analyze.textContent;
+  $analyze.textContent = 'Working…';
+  try {
+    const cleaned = clean($input.value || '');
+    const p = await profile(cleaned);
+    const c = classify(p);
+    const charOnly = c.verdict === 'CHAR_ONLY';
+    const z = k => zscore(p, REF_GREEK, k);
+
+    $body.innerHTML =
+      row('Index of coincidence', num(p.ic, 4),    '0.0750',  z('ic'),     false) +
+      row('Character entropy',    num(p.H1, 2)+' b','3.91 b', z('H1'),     false) +
+      row('Gzip ratio',           num(p.gzip, 3),  '0.450',   z('gzip'),   false) +
+      row('Mean word length',     fix2(p.meanLen), '5.04',    z('meanLen'),charOnly) +
+      row('Hapax rate',           pct(p.hapax),    '69%',     z('hapax'),  charOnly) +
+      row('Top-26 coverage',      pct(p.top26),    '44%',     z('top26'),  charOnly);
+
+    let label = '', cls = 'quiet', body = '';
+    if (c.verdict === 'GREEK_LIKE') {
+      cls = 'greek'; label = 'Greek-like.';
+      body = ` Profile sits closer to the natural-language Greek reference than to the
+              anomalous baseline. Structurally plausible; suitable for papyrological review.
+              Confidence ${(100*c.confidence).toFixed(0)}%.`;
+    } else if (c.verdict === 'ANOMALOUS') {
+      cls = 'anomalous'; label = 'Anomalous.';
+      body = ` Profile diverges from natural-language Greek. Most common cause: an
+              ink-detection model cycling through a small set of high-probability tokens.
+              Inspect manually before treating as recovered text. Confidence ${(100*c.confidence).toFixed(0)}%.`;
+    } else if (c.verdict === 'CHAR_ONLY') {
+      label = 'Scriptio continua.';
+      body = ` Input has ${p.nChars} characters but no detectable word boundaries.
+              Token-level metrics (italic above) are suppressed. Char-level profile leans
+              ${c.tentative === 'GREEK_LIKE' ? 'Greek-like' : 'anomalous'}. Add spaces between
+              words for a full classification.`;
+    } else if (c.verdict === 'LOW_CONFIDENCE') {
+      label = 'Low confidence.';
+      body = ` ${p.nTokens} tokens — below the fifty-token reliability threshold. Profile
+              leans ${c.tentative === 'GREEK_LIKE' ? 'Greek-like' : 'anomalous'} but should be
+              treated as suggestive only.`;
+    } else {
+      label = 'Insufficient data.';
+      body = ` ${p.nTokens} tokens. Twenty are needed for any meaningful signal; fifty for
+              a confident verdict.`;
+    }
+    const distLine = c.distGreek !== undefined
+      ? `Mahalanobis distance — Greek ${num(c.distGreek)}, anomalous ${num(c.distAnom)}. ${p.nTokens} tokens, ${p.nTypes} types${usingRealGzip ? '' : ', gzip approximated'}.`
+      : `${p.nTokens} tokens, ${p.nTypes} types${usingRealGzip ? '' : ', gzip approximated'}.`;
+    $verdict.innerHTML = `<span class="label ${cls}">${label}</span>${body}<span class="dist">${distLine}</span>`;
+    $results.classList.add('is-shown');
+  } finally {
+    $analyze.disabled = false;
+    $analyze.textContent = orig;
+  }
+});
+</script>
+</body>
+</html>
